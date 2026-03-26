@@ -9,10 +9,12 @@ import AppSidebar from '@/components/AppSidebar';
 import LoginPage from '@/pages/LoginPage';
 import Dashboard from '@/pages/Dashboard';
 import PDV from '@/pages/PDV';
+import Caixa from '@/pages/Caixa';
 import Estoque from '@/pages/Estoque';
 import Financeiro from '@/pages/Financeiro';
 import Clientes from '@/pages/Clientes';
 import Relatorios from '@/pages/Relatorios';
+import Configuracoes from '@/pages/Configuracoes';
 import NotFound from '@/pages/NotFound';
 
 const queryClient = new QueryClient();
@@ -35,10 +37,12 @@ const AppLayout = () => {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/pdv" element={<PDV />} />
+          <Route path="/caixa" element={<Caixa />} />
           <Route path="/estoque" element={<Estoque />} />
           <Route path="/financeiro" element={<Financeiro />} />
           <Route path="/clientes" element={<Clientes />} />
           <Route path="/relatorios" element={<Relatorios />} />
+          <Route path="/configuracoes" element={<Configuracoes />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
