@@ -1,16 +1,23 @@
 import { useState } from 'react';
-import { Search, Plus, Minus, Trash2, ShoppingCart, CheckCircle } from 'lucide-react';
-import { getProducts, addSale, getSales, CartItem } from '@/lib/store';
+import { Search, Plus, Minus, Trash2, ShoppingCart, CheckCircle, Banknote, Smartphone, CreditCard } from 'lucide-react';
+import { getProducts, addSale, getSales, getOpenCashRegister, CartItem, PaymentMethod } from '@/lib/store';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import PageHeader from '@/components/PageHeader';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 
+const paymentMethods: { value: PaymentMethod; label: string; icon: typeof Banknote }[] = [
+  { value: 'dinheiro', label: 'Dinheiro', icon: Banknote },
+  { value: 'pix', label: 'PIX', icon: Smartphone },
+  { value: 'credito', label: 'Crédito', icon: CreditCard },
+];
+
 const PDV = () => {
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
   const [paid, setPaid] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('dinheiro');
   const [showHistory, setShowHistory] = useState(false);
   const products = getProducts();
   const sales = getSales();
@@ -50,11 +57,27 @@ const PDV = () => {
 
   const finalizeSale = () => {
     if (cart.length === 0) { toast.error('Carrinho vazio'); return; }
-    if (paidValue < total) { toast.error('Valor pago insuficiente'); return; }
-    addSale(cart, paidValue);
+    if (!getOpenCashRegister()) { toast.error('Abra o caixa antes de vender!'); return; }
+    if (paymentMethod === 'dinheiro' && paidValue < total) { toast.error('Valor pago insuficiente'); return; }
+    addSale(cart, paymentMethod === 'dinheiro' ? paidValue : total, paymentMethod);
     setCart([]);
     setPaid('');
     toast.success('Venda finalizada com sucesso!');
+  };
+
+  const methodLabel = (m: PaymentMethod) => m === 'dinheiro' ? 'Dinheiro' : m === 'pix' ? 'PIX' : 'Crédito';
+
+  const printSale = (s: typeof sales[0]) => {
+    const w = window.open('', '_blank', 'width=400,height=500');
+    if (!w) return;
+    w.document.write(`<html><head><title>Venda</title><style>body{font-family:sans-serif;padding:20px;font-size:13px}table{width:100%;border-collapse:collapse}td{padding:4px;border-bottom:1px solid #eee}td:last-child{text-align:right}.t{font-weight:700;border-top:2px solid #000}@media print{button{display:none}}</style></head><body>`);
+    w.document.write(`<h3>Jack Cell — Venda #${s.id.slice(0, 6)}</h3><p>${new Date(s.createdAt).toLocaleString('pt-BR')}</p>`);
+    w.document.write(`<p>Pagamento: ${methodLabel(s.paymentMethod || 'dinheiro')}</p><table>`);
+    s.items.forEach(it => w.document.write(`<tr><td>${it.qty}x ${it.productName}</td><td>${fmt(it.price * it.qty)}</td></tr>`));
+    w.document.write(`<tr class="t"><td>Total</td><td>${fmt(s.total)}</td></tr>`);
+    if (s.paymentMethod === 'dinheiro' || !s.paymentMethod) w.document.write(`<tr><td>Troco</td><td>${fmt(s.change)}</td></tr>`);
+    w.document.write(`</table><button onclick="window.print()" style="margin-top:12px;padding:6px 14px;cursor:pointer">Imprimir</button></body></html>`);
+    w.document.close();
   };
 
   return (
@@ -74,7 +97,10 @@ const PDV = () => {
               <div key={s.id} className="p-4 rounded-lg bg-muted/50 border border-border">
                 <div className="flex justify-between items-center mb-2">
                   <span className="font-medium text-foreground">#{s.id.slice(0, 6)}</span>
-                  <span className="text-sm text-muted-foreground">{new Date(s.createdAt).toLocaleString('pt-BR')}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary">{methodLabel(s.paymentMethod || 'dinheiro')}</span>
+                    <span className="text-sm text-muted-foreground">{new Date(s.createdAt).toLocaleString('pt-BR')}</span>
+                  </div>
                 </div>
                 <div className="text-sm text-muted-foreground space-y-1">
                   {s.items.map((it, idx) => (
@@ -83,7 +109,10 @@ const PDV = () => {
                 </div>
                 <div className="flex justify-between mt-2 pt-2 border-t border-border">
                   <span className="text-sm font-semibold text-foreground">Total: {fmt(s.total)}</span>
-                  <span className="text-sm text-muted-foreground">Troco: {fmt(s.change)}</span>
+                  <div className="flex items-center gap-3">
+                    {(s.paymentMethod === 'dinheiro' || !s.paymentMethod) && <span className="text-sm text-muted-foreground">Troco: {fmt(s.change)}</span>}
+                    <Button size="sm" variant="ghost" onClick={() => printSale(s)}>Imprimir</Button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -123,7 +152,7 @@ const PDV = () => {
             <h2 className="font-semibold text-foreground mb-4 flex items-center gap-2">
               <ShoppingCart className="h-5 w-5" /> Carrinho
             </h2>
-            <div className="flex-1 space-y-3 overflow-y-auto max-h-[40vh]">
+            <div className="flex-1 space-y-3 overflow-y-auto max-h-[35vh]">
               <AnimatePresence>
                 {cart.map(item => (
                   <motion.div
@@ -155,13 +184,36 @@ const PDV = () => {
                 <span>Total</span>
                 <span className="text-primary">{fmt(total)}</span>
               </div>
-              <Input type="number" placeholder="Valor pago (R$)" value={paid} onChange={e => setPaid(e.target.value)} />
-              {paidValue > 0 && (
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Troco</span>
-                  <span className={`font-semibold ${change >= 0 ? 'text-success' : 'text-destructive'}`}>{fmt(Math.max(0, change))}</span>
+
+              {/* Payment method */}
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Forma de Pagamento</label>
+                <div className="flex gap-2">
+                  {paymentMethods.map(m => (
+                    <button
+                      key={m.value}
+                      onClick={() => setPaymentMethod(m.value)}
+                      className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border text-sm font-medium transition-all ${paymentMethod === m.value ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:border-primary/30'}`}
+                    >
+                      <m.icon className="h-4 w-4" />
+                      {m.label}
+                    </button>
+                  ))}
                 </div>
+              </div>
+
+              {paymentMethod === 'dinheiro' && (
+                <>
+                  <Input type="number" placeholder="Valor pago (R$)" value={paid} onChange={e => setPaid(e.target.value)} />
+                  {paidValue > 0 && (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Troco</span>
+                      <span className={`font-semibold ${change >= 0 ? 'text-primary' : 'text-destructive'}`}>{fmt(Math.max(0, change))}</span>
+                    </div>
+                  )}
+                </>
               )}
+
               <Button onClick={finalizeSale} className="w-full" disabled={cart.length === 0}>
                 <CheckCircle className="h-4 w-4 mr-2" /> Finalizar Venda
               </Button>

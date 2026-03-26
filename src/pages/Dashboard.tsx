@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { DollarSign, ShoppingCart, Package, AlertTriangle } from 'lucide-react';
+import { DollarSign, ShoppingCart, Package, AlertTriangle, Lock, Unlock } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
-import { getSales, getProducts, getFinancialEntries } from '@/lib/store';
+import { getSales, getProducts, getFinancialEntries, getOpenCashRegister } from '@/lib/store';
 import PageHeader from '@/components/PageHeader';
 import StatCard from '@/components/StatCard';
 import { motion } from 'framer-motion';
@@ -10,6 +10,7 @@ const Dashboard = () => {
   const sales = getSales();
   const products = getProducts();
   const entries = getFinancialEntries();
+  const openReg = getOpenCashRegister();
 
   const today = new Date().toISOString().slice(0, 10);
   const todaySales = sales.filter(s => s.createdAt.slice(0, 10) === today);
@@ -41,15 +42,15 @@ const Dashboard = () => {
     <div>
       <PageHeader title="Dashboard" description="Visão geral do seu negócio" />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
         <StatCard title="Vendas Hoje" value={fmt(todayRevenue)} icon={ShoppingCart} trend={`${todaySales.length} vendas`} trendUp />
         <StatCard title="Receita Mensal" value={fmt(monthRevenue)} icon={DollarSign} />
         <StatCard title="Saldo" value={fmt(balance)} icon={DollarSign} trendUp={balance >= 0} trend={balance >= 0 ? 'Positivo' : 'Negativo'} />
         <StatCard title="Estoque Baixo" value={String(lowStock.length)} icon={lowStock.length > 0 ? AlertTriangle : Package} trend={lowStock.length > 0 ? 'Atenção!' : 'Tudo OK'} trendUp={lowStock.length === 0} />
+        <StatCard title="Caixa" value={openReg ? 'Aberto' : 'Fechado'} icon={openReg ? Unlock : Lock} trend={openReg ? fmt(openReg.finalBalance) : '—'} trendUp={!!openReg} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Chart */}
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="glass-card p-5 lg:col-span-2">
           <h2 className="font-semibold text-foreground mb-4">Vendas - Últimos 7 dias</h2>
           <ResponsiveContainer width="100%" height={260}>
@@ -66,7 +67,6 @@ const Dashboard = () => {
           </ResponsiveContainer>
         </motion.div>
 
-        {/* Recent */}
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="glass-card p-5">
           <h2 className="font-semibold text-foreground mb-4">Vendas Recentes</h2>
           <div className="space-y-3">
@@ -84,7 +84,6 @@ const Dashboard = () => {
         </motion.div>
       </div>
 
-      {/* Low stock alerts */}
       {lowStock.length > 0 && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="glass-card p-5 mt-4 border-warning/30">
           <h2 className="font-semibold text-foreground mb-3 flex items-center gap-2">

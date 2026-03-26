@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell } from 'recharts';
-import { Download, FileText } from 'lucide-react';
-import { getSales, getProducts } from '@/lib/store';
+import { Download, FileText, Printer } from 'lucide-react';
+import { getSales, getProducts, getCashRegisters } from '@/lib/store';
 import { Button } from '@/components/ui/button';
 import PageHeader from '@/components/PageHeader';
 import { motion } from 'framer-motion';
@@ -11,11 +11,11 @@ const COLORS = ['hsl(142,72%,42%)', 'hsl(142,72%,55%)', 'hsl(142,72%,30%)', 'hsl
 const Relatorios = () => {
   const sales = getSales();
   const products = getProducts();
+  const cashRegisters = getCashRegisters();
   const [period, setPeriod] = useState<'day' | 'week' | 'month'>('month');
 
   const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-  // Sales by period
   const salesChart = useMemo(() => {
     const now = new Date();
     if (period === 'day') {
@@ -43,7 +43,6 @@ const Relatorios = () => {
     });
   }, [sales, period]);
 
-  // Top products
   const topProducts = useMemo(() => {
     const map: Record<string, { name: string; qty: number; revenue: number }> = {};
     sales.forEach(s => s.items.forEach(it => {
@@ -54,7 +53,6 @@ const Relatorios = () => {
     return Object.values(map).sort((a, b) => b.qty - a.qty).slice(0, 6);
   }, [sales]);
 
-  // Profit estimation
   const totalRevenue = sales.reduce((s, v) => s + v.total, 0);
   const totalCost = sales.reduce((s, v) => s + v.items.reduce((ss, it) => {
     const prod = products.find(p => p.id === it.productId);
@@ -63,12 +61,32 @@ const Relatorios = () => {
   const profit = totalRevenue - totalCost;
 
   const exportCSV = () => {
-    const header = 'ID,Data,Total,Itens\n';
-    const rows = sales.map(s => `${s.id},${s.createdAt},${s.total},"${s.items.map(i => `${i.qty}x ${i.productName}`).join('; ')}"`).join('\n');
+    const header = 'ID,Data,Total,Pagamento,Itens\n';
+    const rows = sales.map(s => `${s.id},${s.createdAt},${s.total},${s.paymentMethod || 'dinheiro'},"${s.items.map(i => `${i.qty}x ${i.productName}`).join('; ')}"`).join('\n');
     const blob = new Blob([header + rows], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url; a.download = 'vendas.csv'; a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const printReport = () => {
+    const w = window.open('', '_blank', 'width=800,height=600');
+    if (!w) return;
+    w.document.write(`<html><head><title>Relatório</title><style>body{font-family:sans-serif;padding:20px;font-size:13px}table{width:100%;border-collapse:collapse;margin:12px 0}th,td{padding:6px 8px;border:1px solid #ddd;text-align:left}th{background:#f5f5f5;font-weight:600}h2{margin:20px 0 8px}.summary{display:flex;gap:20px;margin:12px 0}.summary div{padding:12px;border:1px solid #ddd;border-radius:8px;flex:1;text-align:center}.summary .value{font-size:18px;font-weight:700}@media print{button{display:none}}</style></head><body>`);
+    w.document.write(`<h1>Jack Cell — Relatório de Vendas</h1><p>${new Date().toLocaleDateString('pt-BR')}</p>`);
+    w.document.write(`<div class="summary"><div><div class="value">${fmt(totalRevenue)}</div><div>Receita</div></div><div><div class="value">${fmt(totalCost)}</div><div>Custo</div></div><div><div class="value">${fmt(profit)}</div><div>Lucro</div></div></div>`);
+    if (topProducts.length > 0) {
+      w.document.write(`<h2>Produtos Mais Vendidos</h2><table><tr><th>Produto</th><th>Quantidade</th><th>Receita</th></tr>`);
+      topProducts.forEach(p => w.document.write(`<tr><td>${p.name}</td><td>${p.qty}</td><td>${fmt(p.revenue)}</td></tr>`));
+      w.document.write(`</table>`);
+    }
+    w.document.write(`<h2>Relatório de Caixa</h2><table><tr><th>Data</th><th>Inicial</th><th>Dinheiro</th><th>PIX</th><th>Crédito</th><th>Total</th><th>Saldo</th></tr>`);
+    cashRegisters.filter(r => r.status === 'closed').forEach(r => {
+      w.document.write(`<tr><td>${new Date(r.openedAt).toLocaleDateString('pt-BR')}</td><td>${fmt(r.initialAmount)}</td><td>${fmt(r.totalDinheiro)}</td><td>${fmt(r.totalPix)}</td><td>${fmt(r.totalCredito)}</td><td>${fmt(r.totalSales)}</td><td>${fmt(r.finalBalance)}</td></tr>`);
+    });
+    w.document.write(`</table>`);
+    w.document.write(`<button onclick="window.print()" style="margin-top:16px;padding:8px 16px;cursor:pointer">Imprimir</button></body></html>`);
+    w.document.close();
   };
 
   return (
@@ -76,10 +94,14 @@ const Relatorios = () => {
       <PageHeader
         title="Relatórios"
         description="Análise de vendas e desempenho"
-        action={<Button variant="outline" onClick={exportCSV}><Download className="h-4 w-4 mr-2" /> Exportar CSV</Button>}
+        action={
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={printReport}><Printer className="h-4 w-4 mr-2" /> Imprimir</Button>
+            <Button variant="outline" onClick={exportCSV}><Download className="h-4 w-4 mr-2" /> CSV</Button>
+          </div>
+        }
       />
 
-      {/* Period selector */}
       <div className="flex gap-2 mb-6">
         {(['day', 'week', 'month'] as const).map(p => (
           <Button key={p} size="sm" variant={period === p ? 'default' : 'outline'} onClick={() => setPeriod(p)}>
@@ -88,7 +110,6 @@ const Relatorios = () => {
         ))}
       </div>
 
-      {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="glass-card p-5">
           <p className="text-sm text-muted-foreground">Receita Total</p>
@@ -105,7 +126,6 @@ const Relatorios = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Sales chart */}
         <div className="lg:col-span-2 glass-card p-5">
           <h2 className="font-semibold text-foreground mb-4 flex items-center gap-2"><FileText className="h-4 w-4" /> Vendas por Período</h2>
           <ResponsiveContainer width="100%" height={300}>
@@ -119,7 +139,6 @@ const Relatorios = () => {
           </ResponsiveContainer>
         </div>
 
-        {/* Top products */}
         <div className="glass-card p-5">
           <h2 className="font-semibold text-foreground mb-4">Produtos Mais Vendidos</h2>
           {topProducts.length === 0 ? (

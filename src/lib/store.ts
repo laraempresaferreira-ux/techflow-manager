@@ -17,12 +17,15 @@ export interface CartItem {
   qty: number;
 }
 
+export type PaymentMethod = 'dinheiro' | 'pix' | 'credito';
+
 export interface Sale {
   id: string;
   items: { productId: string; productName: string; qty: number; price: number }[];
   total: number;
   paid: number;
   change: number;
+  paymentMethod: PaymentMethod;
   clientId?: string;
   createdAt: string;
 }
@@ -43,6 +46,26 @@ export interface Client {
   phone: string;
   email: string;
   createdAt: string;
+}
+
+export interface CashRegister {
+  id: string;
+  openedAt: string;
+  closedAt?: string;
+  initialAmount: number;
+  totalSales: number;
+  totalDinheiro: number;
+  totalPix: number;
+  totalCredito: number;
+  finalBalance: number;
+  status: 'open' | 'closed';
+}
+
+export interface UserCredentials {
+  username: string;
+  password: string;
+  securityQuestion: string;
+  securityAnswer: string;
 }
 
 function generateId() {
@@ -81,13 +104,14 @@ export const deleteProduct = (id: string) => {
 // Sales
 export const getSales = (): Sale[] => getItem('jc_sales', []);
 export const saveSales = (s: Sale[]) => setItem('jc_sales', s);
-export const addSale = (items: CartItem[], paid: number, clientId?: string): Sale => {
+export const addSale = (items: CartItem[], paid: number, paymentMethod: PaymentMethod, clientId?: string): Sale => {
   const sale: Sale = {
     id: generateId(),
     items: items.map(i => ({ productId: i.product.id, productName: i.product.name, qty: i.qty, price: i.product.price })),
     total: items.reduce((sum, i) => sum + i.product.price * i.qty, 0),
     paid,
-    change: paid - items.reduce((sum, i) => sum + i.product.price * i.qty, 0),
+    change: paymentMethod === 'dinheiro' ? paid - items.reduce((sum, i) => sum + i.product.price * i.qty, 0) : 0,
+    paymentMethod,
     clientId,
     createdAt: new Date().toISOString(),
   };
@@ -104,9 +128,24 @@ export const addSale = (items: CartItem[], paid: number, clientId?: string): Sal
   saveProducts(products);
 
   // Add financial entry
-  addFinancialEntry({ type: 'income', description: `Venda #${sale.id.slice(0, 6)}`, amount: sale.total, category: 'Venda', saleId: sale.id });
+  const methodLabel = paymentMethod === 'dinheiro' ? 'Dinheiro' : paymentMethod === 'pix' ? 'PIX' : 'Crédito';
+  addFinancialEntry({ type: 'income', description: `Venda #${sale.id.slice(0, 6)} (${methodLabel})`, amount: sale.total, category: 'Venda', saleId: sale.id });
+
+  // Update cash register
+  const reg = getOpenCashRegister();
+  if (reg) {
+    reg.totalSales += sale.total;
+    if (paymentMethod === 'dinheiro') reg.totalDinheiro += sale.total;
+    if (paymentMethod === 'pix') reg.totalPix += sale.total;
+    if (paymentMethod === 'credito') reg.totalCredito += sale.total;
+    reg.finalBalance = reg.initialAmount + reg.totalDinheiro;
+    updateCashRegister(reg);
+  }
 
   return sale;
+};
+export const deleteSale = (id: string) => {
+  saveSales(getSales().filter(s => s.id !== id));
 };
 
 // Financial
@@ -140,10 +179,48 @@ export const deleteClient = (id: string) => {
   saveClients(getClients().filter(c => c.id !== id));
 };
 
+// Cash Register
+export const getCashRegisters = (): CashRegister[] => getItem('jc_cash_registers', []);
+export const saveCashRegisters = (r: CashRegister[]) => setItem('jc_cash_registers', r);
+export const getOpenCashRegister = (): CashRegister | undefined => getCashRegisters().find(r => r.status === 'open');
+export const openCashRegister = (initialAmount: number): CashRegister => {
+  const reg: CashRegister = {
+    id: generateId(),
+    openedAt: new Date().toISOString(),
+    initialAmount,
+    totalSales: 0,
+    totalDinheiro: 0,
+    totalPix: 0,
+    totalCredito: 0,
+    finalBalance: initialAmount,
+    status: 'open',
+  };
+  const regs = getCashRegisters();
+  regs.unshift(reg);
+  saveCashRegisters(regs);
+  return reg;
+};
+export const closeCashRegister = (id: string): CashRegister | undefined => {
+  const regs = getCashRegisters();
+  const idx = regs.findIndex(r => r.id === id);
+  if (idx < 0) return undefined;
+  regs[idx].status = 'closed';
+  regs[idx].closedAt = new Date().toISOString();
+  saveCashRegisters(regs);
+  return regs[idx];
+};
+export const updateCashRegister = (reg: CashRegister) => {
+  saveCashRegisters(getCashRegisters().map(r => r.id === reg.id ? reg : r));
+};
+
 // Auth
+const defaultCreds: UserCredentials = { username: 'admin', password: 'admin', securityQuestion: 'Qual o nome do sistema?', securityAnswer: 'jackcell' };
+export const getCredentials = (): UserCredentials => getItem('jc_credentials', defaultCreds);
+export const saveCredentials = (c: UserCredentials) => setItem('jc_credentials', c);
 export const isAuthenticated = (): boolean => localStorage.getItem('jc_auth') === 'true';
 export const login = (user: string, pass: string): boolean => {
-  if (user === 'admin' && pass === 'admin') {
+  const creds = getCredentials();
+  if (user === creds.username && pass === creds.password) {
     localStorage.setItem('jc_auth', 'true');
     localStorage.setItem('jc_user', user);
     return true;
@@ -155,3 +232,25 @@ export const logout = () => {
   localStorage.removeItem('jc_user');
 };
 export const getUser = () => localStorage.getItem('jc_user') || 'admin';
+export const changeCredentials = (currentPass: string, newUser: string, newPass: string): boolean => {
+  const creds = getCredentials();
+  if (currentPass !== creds.password) return false;
+  creds.username = newUser || creds.username;
+  creds.password = newPass || creds.password;
+  saveCredentials(creds);
+  localStorage.setItem('jc_user', creds.username);
+  return true;
+};
+export const recoverAccess = (answer: string): string | null => {
+  const creds = getCredentials();
+  if (answer.toLowerCase().trim() === creds.securityAnswer.toLowerCase().trim()) {
+    return creds.password;
+  }
+  return null;
+};
+export const updateSecurityQuestion = (question: string, answer: string) => {
+  const creds = getCredentials();
+  creds.securityQuestion = question;
+  creds.securityAnswer = answer;
+  saveCredentials(creds);
+};
