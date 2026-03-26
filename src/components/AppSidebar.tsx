@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   LayoutDashboard, ShoppingCart, Package, DollarSign, Users, FileText,
-  ChevronLeft, ChevronRight, LogOut, Sun, Moon,
+  ChevronLeft, ChevronRight, LogOut, Sun, Moon, Vault, Settings,
 } from 'lucide-react';
 import { logout } from '@/lib/store';
 import logoImg from '@/assets/logo-jackcell.png';
@@ -10,10 +10,12 @@ import logoImg from '@/assets/logo-jackcell.png';
 const navItems = [
   { label: 'Dashboard', path: '/', icon: LayoutDashboard },
   { label: 'PDV', path: '/pdv', icon: ShoppingCart },
+  { label: 'Caixa', path: '/caixa', icon: Vault },
   { label: 'Estoque', path: '/estoque', icon: Package },
   { label: 'Financeiro', path: '/financeiro', icon: DollarSign },
   { label: 'Clientes', path: '/clientes', icon: Users },
   { label: 'Relatórios', path: '/relatorios', icon: FileText },
+  { label: 'Configurações', path: '/configuracoes', icon: Settings },
 ];
 
 interface AppSidebarProps {
@@ -38,7 +40,6 @@ const AppSidebar = ({ collapsed, onToggle, dark, onToggleTheme, onLogout }: AppS
       transition={{ duration: 0.2 }}
       className="h-screen sticky top-0 flex flex-col border-r border-sidebar-border bg-sidebar z-30"
     >
-      {/* Logo */}
       <div className="flex items-center gap-3 p-4 border-b border-sidebar-border min-h-[68px]">
         <img src={logoImg} alt="Jack Cell" className="h-9 w-9 rounded-md object-cover flex-shrink-0" />
         {!collapsed && (
@@ -49,7 +50,6 @@ const AppSidebar = ({ collapsed, onToggle, dark, onToggleTheme, onLogout }: AppS
         )}
       </div>
 
-      {/* Nav */}
       <nav className="flex-1 py-3 px-2 space-y-1 overflow-y-auto">
         {navItems.map(item => {
           const active = location.pathname === item.path;
@@ -70,7 +70,6 @@ const AppSidebar = ({ collapsed, onToggle, dark, onToggleTheme, onLogout }: AppS
         })}
       </nav>
 
-      {/* Footer */}
       <div className="p-2 border-t border-sidebar-border space-y-1">
         <button onClick={onToggleTheme} className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-sidebar-foreground hover:bg-sidebar-accent w-full transition-colors">
           {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
