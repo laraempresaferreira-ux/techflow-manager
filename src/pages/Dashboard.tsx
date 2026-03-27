@@ -1,16 +1,28 @@
-import { useMemo } from 'react';
-import { DollarSign, ShoppingCart, Package, AlertTriangle, Lock, Unlock } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { DollarSign, ShoppingCart, Package, AlertTriangle, Lock, Unlock, Trash2 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
-import { getSales, getProducts, getFinancialEntries, getOpenCashRegister } from '@/lib/store';
+import { getSales, getProducts, getFinancialEntries, getOpenCashRegister, deleteSale } from '@/lib/store';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
 import PageHeader from '@/components/PageHeader';
 import StatCard from '@/components/StatCard';
 import { motion } from 'framer-motion';
+import { toast } from 'sonner';
 
 const Dashboard = () => {
+  const [, setForce] = useState(0);
+  const refresh = () => setForce(f => f + 1);
+
   const sales = getSales();
   const products = getProducts();
   const entries = getFinancialEntries();
   const openReg = getOpenCashRegister();
+
+  const handleDeleteSale = (id: string) => {
+    deleteSale(id);
+    toast.success('Venda excluída!');
+    refresh();
+  };
 
   const today = new Date().toISOString().slice(0, 10);
   const todaySales = sales.filter(s => s.createdAt.slice(0, 10) === today);
