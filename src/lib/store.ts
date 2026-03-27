@@ -212,6 +212,9 @@ export const closeCashRegister = (id: string): CashRegister | undefined => {
 export const updateCashRegister = (reg: CashRegister) => {
   saveCashRegisters(getCashRegisters().map(r => r.id === reg.id ? reg : r));
 };
+export const deleteCashRegister = (id: string) => {
+  saveCashRegisters(getCashRegisters().filter(r => r.id !== id));
+};
 
 // Auth
 const defaultCreds: UserCredentials = { username: 'admin', password: 'admin', securityQuestion: 'Qual o nome do sistema?', securityAnswer: 'jackcell' };

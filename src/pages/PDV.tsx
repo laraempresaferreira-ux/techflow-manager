@@ -68,15 +68,52 @@ const PDV = () => {
   const methodLabel = (m: PaymentMethod) => m === 'dinheiro' ? 'Dinheiro' : m === 'pix' ? 'PIX' : 'Crédito';
 
   const printSale = (s: typeof sales[0]) => {
-    const w = window.open('', '_blank', 'width=400,height=500');
+    const w = window.open('', '_blank', 'width=420,height=650');
     if (!w) return;
-    w.document.write(`<html><head><title>Venda</title><style>body{font-family:sans-serif;padding:20px;font-size:13px}table{width:100%;border-collapse:collapse}td{padding:4px;border-bottom:1px solid #eee}td:last-child{text-align:right}.t{font-weight:700;border-top:2px solid #000}@media print{button{display:none}}</style></head><body>`);
-    w.document.write(`<h3>Jack Cell — Venda #${s.id.slice(0, 6)}</h3><p>${new Date(s.createdAt).toLocaleString('pt-BR')}</p>`);
-    w.document.write(`<p>Pagamento: ${methodLabel(s.paymentMethod || 'dinheiro')}</p><table>`);
+    const payLabel = methodLabel(s.paymentMethod || 'dinheiro');
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Jack Cell — Venda</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,sans-serif;color:#1a1a1a;background:#fff}
+.header{background:linear-gradient(135deg,#111 0%,#1a1a1a 100%);color:#fff;padding:24px 24px 16px;text-align:center}
+.header h1{font-size:20px;font-weight:800;letter-spacing:1px}
+.header .slogan{font-size:10px;color:#4ade80;letter-spacing:2px;text-transform:uppercase;margin:2px 0 6px}
+.header .divider{width:36px;height:2px;background:#4ade80;margin:8px auto}
+.header .doc-title{font-size:13px;font-weight:600;color:#e5e5e5}
+.content{padding:16px 24px}
+.info-row{display:flex;justify-content:space-between;font-size:12px;color:#666;padding:3px 0}
+.info-row span:last-child{color:#333;font-weight:500}
+.section-title{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:#4ade80;font-weight:700;margin:14px 0 6px;padding-bottom:3px;border-bottom:1px solid #e5e5e5}
+table{width:100%;border-collapse:collapse}
+td{padding:6px 4px;font-size:12px;border-bottom:1px solid #f0f0f0}
+td:last-child{text-align:right;font-weight:600}
+tr.total td{border-top:2px solid #1a1a1a;border-bottom:none;font-size:14px;font-weight:800;padding-top:10px}
+tr.total td:last-child{color:#16a34a}
+.footer{text-align:center;padding:14px 24px;font-size:9px;color:#aaa;border-top:1px solid #eee;margin-top:10px}
+.print-btn{display:block;margin:16px auto 0;padding:8px 24px;background:#16a34a;color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer}
+@media print{.print-btn{display:none!important}.header{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+<div class="header">
+  <h1>JACK CELL</h1>
+  <div class="slogan">Tecnologia ao seu alcance</div>
+  <div class="divider"></div>
+  <div class="doc-title">Comprovante de Venda</div>
+</div>
+<div class="content">
+  <div class="info-row"><span>Venda</span><span>#${s.id.slice(0, 8).toUpperCase()}</span></div>
+  <div class="info-row"><span>Data</span><span>${new Date(s.createdAt).toLocaleString('pt-BR')}</span></div>
+  <div class="info-row"><span>Pagamento</span><span>${payLabel}</span></div>
+  <div class="section-title">Itens</div>
+  <table>`);
     s.items.forEach(it => w.document.write(`<tr><td>${it.qty}x ${it.productName}</td><td>${fmt(it.price * it.qty)}</td></tr>`));
-    w.document.write(`<tr class="t"><td>Total</td><td>${fmt(s.total)}</td></tr>`);
-    if (s.paymentMethod === 'dinheiro' || !s.paymentMethod) w.document.write(`<tr><td>Troco</td><td>${fmt(s.change)}</td></tr>`);
-    w.document.write(`</table><button onclick="window.print()" style="margin-top:12px;padding:6px 14px;cursor:pointer">Imprimir</button></body></html>`);
+    w.document.write(`<tr class="total"><td>Total</td><td>${fmt(s.total)}</td></tr>`);
+    if (s.paymentMethod === 'dinheiro' || !s.paymentMethod) {
+      w.document.write(`<tr><td>Valor Pago</td><td>${fmt(s.paid)}</td></tr>`);
+      w.document.write(`<tr><td>Troco</td><td>${fmt(s.change)}</td></tr>`);
+    }
+    w.document.write(`</table></div>
+<div class="footer">Jack Cell — Sistema de Gestão • ${new Date().toLocaleString('pt-BR')}</div>
+<button class="print-btn" onclick="window.print()">🖨 Imprimir</button></body></html>`);
     w.document.close();
   };
 
